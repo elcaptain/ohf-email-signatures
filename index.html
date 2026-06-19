@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OHF Email Signature Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,600;0,700;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --border: #e2e5ea;
+    --text: #1d2025;
+    --muted: #6b7280;
+    --accent: #18bcf2;
+    --accent-dark: #0a9bce;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px 32px;
+  }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .card h2 { margin: 0 0 16px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  label.field { display: block; margin-bottom: 14px; }
+  label.field span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  input[type="text"], select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+  }
+  input[type="text"]:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(24,188,242,.15); }
+
+  fieldset { border: none; padding: 0; margin: 0 0 18px; }
+  legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 8px; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .row input { width: 100%; }
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 18px;
+    color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { color: #e5484d; border-color: #e5484d; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 14px;
+    border: 1px dashed var(--border);
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent-dark);
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.solid { border: none; background: var(--accent); color: #fff; padding: 12px 20px; font-size: 15px; }
+  .btn.solid:hover { background: var(--accent-dark); }
+  .btn.solid:disabled { background: var(--muted); cursor: default; }
+
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 12px; }
+
+  .preview-frame {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    background: #fff;
+    min-height: 120px;
+    overflow-x: auto;
+  }
+  .copy-bar { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
+  .copy-status { font-size: 13px; color: #16a34a; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Email Signature Generator</h1>
+  <p>Fill in your details, preview live, then copy and paste straight into Gmail.</p>
+</header>
+
+<div class="layout">
+  <!-- ============ FORM ============ -->
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-version="general">General</button>
+      <button class="tab" data-version="project">Project</button>
+    </div>
+
+    <label class="field">
+      <span>Name</span>
+      <input type="text" id="name" placeholder="Jane Doe" />
+    </label>
+
+    <label class="field">
+      <span>Job title</span>
+      <input type="text" id="jobtitle" placeholder="Software Engineer" />
+    </label>
+
+    <label class="field" id="projectField" style="display:none;">
+      <span>Project</span>
+      <select id="project">
+        <option value="Home Assistant">Home Assistant</option>
+        <option value="ESPHome">ESPHome</option>
+        <option value="Music Assistant">Music Assistant</option>
+      </select>
+    </label>
+
+    <fieldset>
+      <legend>Contact info <span style="font-weight:400;color:var(--muted)">(optional)</span></legend>
+      <p class="hint">Add a label and an optional URL. Leave the URL blank to show plain text.</p>
+      <div id="contacts"></div>
+      <button class="btn" id="addContact">+ Add contact info</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Links</legend>
+      <p class="hint">Shown in the signature. Leave the URL blank to show plain text.</p>
+      <div id="links"></div>
+      <button class="btn" id="addLink">+ Add link</button>
+    </fieldset>
+  </div>
+
+  <!-- ============ PREVIEW ============ -->
+  <div class="card">
+    <h2>Live preview</h2>
+    <div class="preview-frame" id="preview"></div>
+    <div class="copy-bar">
+      <button class="btn solid" id="copyBtn">Copy to clipboard</button>
+      <span class="copy-status" id="copyStatus"></span>
+    </div>
+    <p class="hint" style="margin-top:14px;">Paste into Gmail: Settings → See all settings → Signature, or directly into a compose window.</p>
+  </div>
+</div>
+
+<script>
+/* ------------------------------------------------------------------ *
+ * Style tokens — these get inlined into the final signature HTML so
+ * it survives Gmail (which strips <style> blocks and CSS classes).
+ * ------------------------------------------------------------------ */
+const FONT = "'Figtree', Arial, Helvetica, sans-serif";
+const FONT_TAG = "'Space Grotesk', Arial, Helvetica, sans-serif";
+const S = {
+  wrap:    'font-family: ' + FONT + '; font-size: 14px; line-height: 1.5; color: #09202e;',
+  name:    'font-weight: 700;',
+  title:   'font-style: italic;',
+  tagline: 'font-family: ' + FONT_TAG + '; font-style: italic; font-size: 12px; color: #09202e;',
+  link:    'color: #007fa8; text-decoration: underline;',
+  sep:     'color: #5a6675;',
+  small:   'font-size: 12px;',
+  spacer:  'font-size: 8px; line-height: 8px;',
+};
+const SEP = ' <span style="' + S.sep + '">•</span> ';
+
+// "Open Home" in brand blue + " Foundation" in dark, both Figtree semibold.
+function orgHtml(extra) {
+  extra = extra || '';
+  return '<span style="font-weight:600;color:#18bcf2;' + extra + '">Open Home</span>' +
+         '<span style="font-weight:600;color:#09202e;' + extra + '">&nbsp;Foundation</span>';
+}
+
+/* ------------------------------------------------------------------ *
+ * Per-project link presets — loaded when the project changes.
+ * ------------------------------------------------------------------ */
+const PROJECT_LINKS = {
+  'Home Assistant': [
+    { label: 'Support us', url: 'https://www.openhomefoundation.org/structure/#support-our-work' },
+    { label: 'GitHub',     url: 'https://github.com/home-assistant/' },
+    { label: 'Community',  url: 'https://www.home-assistant.io/community' },
+  ],
+  'ESPHome': [
+    { label: 'Discord', url: 'https://discord.gg/KhAMKrd' },
+    { label: 'GitHub',  url: 'https://github.com/esphome/esphome' },
+    { label: 'Forum',   url: 'https://community.home-assistant.io/c/esphome/' },
+  ],
+  'Music Assistant': [
+    { label: 'Support us', url: 'https://www.music-assistant.io/help/' },
+    { label: 'GitHub',     url: 'https://github.com/music-assistant' },
+    { label: 'Discord',    url: 'https://discord.gg/kaVm8hGpne' },
+  ],
+};
+const clone = (arr) => arr.map((x) => ({ ...x }));
+
+/* ------------------------------------------------------------------ *
+ * State
+ * ------------------------------------------------------------------ */
+const state = {
+  version: 'general',
+  name: '',
+  jobtitle: '',
+  project: 'Home Assistant',
+  contacts: [],                       // { title, url }
+  links: [                            // general version — editable, prefilled from the OHF doc
+    { label: 'Support us',   url: 'https://www.openhomefoundation.org/structure/#support-our-work' },
+    { label: 'Our projects', url: 'https://www.openhomefoundation.org/projects/' },
+    { label: 'openhomefoundation.org', url: 'https://www.openhomefoundation.org' },
+  ],
+  projectLinks: clone(PROJECT_LINKS['Home Assistant']), // project version — reset when project changes
+};
+
+// The link set the UI and preview currently operate on.
+function activeLinks() {
+  return state.version === 'project' ? state.projectLinks : state.links;
+}
+
+/* ------------------------------------------------------------------ *
+ * Helpers
+ * ------------------------------------------------------------------ */
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function ensureProtocol(url) {
+  const u = url.trim();
+  if (!u) return '';
+  return /^https?:\/\//i.test(u) || /^mailto:/i.test(u) ? u : 'https://' + u;
+}
+
+// Render one item (contact or link) as an anchor or plain span.
+function renderItem(text, url) {
+  const label = esc(text);
+  if (!url.trim()) return '<span>' + label + '</span>';
+  return '<a href="' + esc(ensureProtocol(url)) + '" style="' + S.link + '">' + label + '</a>';
+}
+
+function joinItems(items) {
+  return items
+    .filter((i) => (i.title || i.label || '').trim())
+    .map((i) => renderItem(i.title || i.label, i.url))
+    .join(SEP);
+}
+
+/* ------------------------------------------------------------------ *
+ * Signature builder — returns inlined HTML string
+ * ------------------------------------------------------------------ */
+function buildSignature() {
+  const name = esc(state.name) || 'Your Name';
+  const jobtitle = esc(state.jobtitle);
+  const project = esc(state.project);
+  const contactsLine = joinItems(state.contacts);
+  const linksLine = joinItems(activeLinks());
+  const spacer = '<div style="' + S.spacer + '">&nbsp;</div>';
+
+  const lines = [];
+  lines.push('<div style="' + S.name + '">' + name + '</div>');
+
+  if (state.version === 'project') {
+    // {Jobtitle} • {Project} — job title italic, project normal weight
+    const tparts = [];
+    if (jobtitle) tparts.push('<span style="' + S.title + '">' + jobtitle + '</span>');
+    if (project) tparts.push('<span>' + project + '</span>');
+    if (tparts.length) lines.push('<div>' + tparts.join(SEP) + '</div>');
+    if (contactsLine) lines.push('<div>' + contactsLine + '</div>');
+    lines.push(spacer);
+    if (linksLine) { lines.push('<div>' + linksLine + '</div>'); lines.push(spacer); }
+    const projName = project || 'This project';
+    lines.push('<div style="' + S.small + '">' + projName + ' is a project of the</div>');
+    lines.push('<div style="' + S.small + '">' + orgHtml('font-size:12px;') + SEP +
+      '<a href="https://www.openhomefoundation.org" style="' + S.link + '">openhomefoundation.org</a></div>');
+    lines.push('<div style="' + S.tagline + '">Privacy, choice, and sustainability for smart homes</div>');
+  } else {
+    if (jobtitle) lines.push('<div style="' + S.title + '">' + jobtitle + '</div>');
+    if (contactsLine) lines.push('<div>' + contactsLine + '</div>');
+    lines.push(spacer);
+    lines.push('<div>' + orgHtml('') + '</div>');
+    lines.push('<div style="' + S.tagline + '">Privacy, choice, and sustainability for smart homes</div>');
+    if (linksLine) lines.push('<div style="' + S.small + '">' + linksLine + '</div>');
+  }
+
+  return '<div style="' + S.wrap + '">' + lines.join('') + '</div>';
+}
+
+/* ------------------------------------------------------------------ *
+ * Form rendering
+ * ------------------------------------------------------------------ */
+function renderContacts() {
+  const c = document.getElementById('contacts');
+  c.innerHTML = '';
+  state.contacts.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML =
+      '<input type="text" placeholder="Label (e.g. Email)" value="' + esc(item.title) + '" data-i="' + i + '" data-k="title" />' +
+      '<input type="text" placeholder="URL (optional)" value="' + esc(item.url) + '" data-i="' + i + '" data-k="url" />' +
+      '<button class="icon-btn" title="Remove" data-remove-contact="' + i + '">×</button>';
+    c.appendChild(row);
+  });
+}
+
+function renderLinks() {
+  const c = document.getElementById('links');
+  c.innerHTML = '';
+  activeLinks().forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML =
+      '<input type="text" placeholder="Label" value="' + esc(item.label) + '" data-i="' + i + '" data-k="label" data-list="links" />' +
+      '<input type="text" placeholder="URL (optional)" value="' + esc(item.url) + '" data-i="' + i + '" data-k="url" data-list="links" />' +
+      '<button class="icon-btn" title="Remove" data-remove-link="' + i + '">×</button>';
+    c.appendChild(row);
+  });
+}
+
+function renderPreview() {
+  document.getElementById('preview').innerHTML = buildSignature();
+}
+
+/* ------------------------------------------------------------------ *
+ * Events
+ * ------------------------------------------------------------------ */
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.version = tab.dataset.version;
+    document.getElementById('projectField').style.display = state.version === 'project' ? 'block' : 'none';
+    renderLinks();
+    renderPreview();
+  });
+});
+
+document.getElementById('name').addEventListener('input', (e) => { state.name = e.target.value; renderPreview(); });
+document.getElementById('jobtitle').addEventListener('input', (e) => { state.jobtitle = e.target.value; renderPreview(); });
+document.getElementById('project').addEventListener('change', (e) => {
+  state.project = e.target.value;
+  state.projectLinks = clone(PROJECT_LINKS[state.project]); // load that project's preset links
+  renderLinks();
+  renderPreview();
+});
+
+// Delegated input handling for contact / link rows
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.list === 'links') {
+    activeLinks()[+t.dataset.i][t.dataset.k] = t.value;
+    renderPreview();
+  } else if (t.dataset.i !== undefined && (t.dataset.k === 'title' || t.dataset.k === 'url') && t.dataset.list !== 'links') {
+    // contact row
+    state.contacts[+t.dataset.i][t.dataset.k] = t.value;
+    renderPreview();
+  }
+});
+
+// Delegated remove buttons
+document.addEventListener('click', (e) => {
+  if (e.target.dataset.removeContact !== undefined) {
+    state.contacts.splice(+e.target.dataset.removeContact, 1);
+    renderContacts(); renderPreview();
+  } else if (e.target.dataset.removeLink !== undefined) {
+    activeLinks().splice(+e.target.dataset.removeLink, 1);
+    renderLinks(); renderPreview();
+  }
+});
+
+document.getElementById('addContact').addEventListener('click', () => {
+  state.contacts.push({ title: '', url: '' });
+  renderContacts(); renderPreview();
+});
+document.getElementById('addLink').addEventListener('click', () => {
+  activeLinks().push({ label: '', url: '' });
+  renderLinks(); renderPreview();
+});
+
+// Copy rich HTML to clipboard
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  const html = buildSignature();
+  const status = document.getElementById('copyStatus');
+  try {
+    const plain = document.getElementById('preview').innerText;
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([plain], { type: 'text/plain' }),
+      }),
+    ]);
+    status.textContent = '✓ Copied! Paste into Gmail.';
+  } catch (err) {
+    // Fallback: copy plain HTML source
+    try {
+      await navigator.clipboard.writeText(html);
+      status.textContent = '✓ Copied HTML source.';
+    } catch (e2) {
+      status.textContent = 'Copy failed — select the preview manually.';
+      status.style.color = '#e5484d';
+    }
+  }
+  setTimeout(() => { status.textContent = ''; status.style.color = '#16a34a'; }, 4000);
+});
+
+/* ------------------------------------------------------------------ *
+ * Init
+ * ------------------------------------------------------------------ */
+renderContacts();
+renderLinks();
+renderPreview();
+</script>
+</body>
+</html>
