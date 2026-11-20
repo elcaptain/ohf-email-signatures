@@ -121,7 +121,20 @@
     background: #fff;
     min-height: 120px;
     overflow-x: auto;
+    transition: background .15s, border-color .15s;
   }
+  .preview-frame.dark { background: #1f1f1f; border-color: #1f1f1f; }
+
+  .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .preview-head h2 { margin: 0; }
+  .mode-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--bg); }
+  .mode-switch button {
+    border: none; background: transparent; cursor: pointer;
+    padding: 5px 12px; border-radius: 6px;
+    font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .mode-switch button.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .mode-switch button.active[data-mode="dark"] { background: #1f1f1f; color: #fff; }
   .copy-bar { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
   .copy-status { font-size: 13px; color: #16a34a; font-weight: 600; }
 </style>
@@ -176,13 +189,21 @@
 
   <!-- ============ PREVIEW ============ -->
   <div class="card">
-    <h2>Live preview</h2>
+    <div class="preview-head">
+      <h2>Live preview</h2>
+      <div class="mode-switch" role="group" aria-label="Preview colour scheme">
+        <button class="active" data-mode="light" aria-pressed="true">Light</button>
+        <button data-mode="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
     <div class="preview-frame" id="preview"></div>
+    <p class="hint" id="darkHint" style="display:none;margin-top:10px;">Shown in mail apps that support dark-mode styles (Apple Mail, iOS Mail, Outlook for Mac and iOS, Thunderbird) when the signature is added as HTML. Gmail removes these styles and applies its own automatic dark mode instead.</p>
     <div class="copy-bar">
       <button class="btn solid" id="copyBtn">Copy to clipboard</button>
+      <button class="btn" id="copyHtmlBtn">Copy HTML code</button>
       <span class="copy-status" id="copyStatus"></span>
     </div>
-    <p class="hint" style="margin-top:14px;">Paste into Gmail: Settings → See all settings → Signature, or directly into a compose window.</p>
+    <p class="hint" style="margin-top:14px;">Paste into Gmail: Settings → See all settings → Signature, or directly into a compose window. Use <strong>Copy HTML code</strong> for mail apps that take signature HTML directly, which keeps the dark mode version.</p>
   </div>
 </div>
 
@@ -203,13 +224,40 @@ const S = {
   small:   'font-size: 12px;',
   spacer:  'font-size: 8px; line-height: 8px;',
 };
-const SEP = ' <span style="' + S.sep + '">•</span> ';
+const SEP = ' <span class="ohf-muted" style="' + S.sep + '">•</span> ';
+
+/* ------------------------------------------------------------------ *
+ * Dark mode — class-based overrides. Inline styles carry the light
+ * version (what Gmail and other <style>-stripping clients show, and
+ * those clients apply their own automatic dark mode on top). Clients
+ * that keep a <style> block (Apple Mail, iOS Mail, Outlook for Mac /
+ * iOS, Thunderbird) switch to these colours when the reader is in
+ * dark mode. Outlook.com / Outlook apps use the [data-ogsc] hooks.
+ * ------------------------------------------------------------------ */
+const DARK = {
+  text:  '#e8eef2',   // replaces #09202e
+  muted: '#a3adb8',   // replaces #5a6675
+  bg:    '#1f1f1f',   // preview background (roughly Gmail / Apple Mail dark)
+};
+const DARK_RULES =
+  '.ohf-text{color:' + DARK.text + ' !important;}' +
+  '.ohf-muted{color:' + DARK.muted + ' !important;}';
+const scopeRules = (prefix) => DARK_RULES.replace(/(^|\})\./g, '$1' + prefix + ' .');
+const SIG_STYLE =
+  '<style>' +
+  '@media (prefers-color-scheme: dark){' + DARK_RULES + '}' +
+  scopeRules('[data-ogsc]') +
+  '</style>';
+
+// Same rules, scoped to the preview frame when the Dark switch is on.
+document.head.insertAdjacentHTML('beforeend',
+  '<style>' + scopeRules('.preview-frame.dark') + '</style>');
 
 // "Open Home" in brand blue + " Foundation" in dark, both Figtree semibold.
 function orgHtml(extra) {
   extra = extra || '';
   return '<span style="font-weight:600;color:#18bcf2;' + extra + '">Open Home</span>' +
-         '<span style="font-weight:600;color:#09202e;' + extra + '">&nbsp;Foundation</span>';
+         '<span class="ohf-text" style="font-weight:600;color:#09202e;' + extra + '">&nbsp;Foundation</span>';
 }
 
 /* ------------------------------------------------------------------ *
@@ -271,7 +319,7 @@ function ensureProtocol(url) {
 function renderItem(text, url) {
   const label = esc(text);
   if (!url.trim()) return '<span>' + label + '</span>';
-  return '<a href="' + esc(ensureProtocol(url)) + '" style="' + S.link + '">' + label + '</a>';
+  return '<a class="ohf-muted" href="' + esc(ensureProtocol(url)) + '" style="' + S.link + '">' + label + '</a>';
 }
 
 function joinItems(items) {
@@ -284,7 +332,9 @@ function joinItems(items) {
 /* ------------------------------------------------------------------ *
  * Signature builder — returns inlined HTML string
  * ------------------------------------------------------------------ */
-function buildSignature() {
+// withStyle: include the dark-mode <style> block (for copying). The
+// live preview omits it so the page's own Light/Dark switch is in control.
+function buildSignature(withStyle) {
   const name = esc(state.name) || 'Your Name';
   const jobtitle = esc(state.jobtitle);
   const project = esc(state.project);
@@ -307,18 +357,19 @@ function buildSignature() {
     const projName = project || 'This project';
     lines.push('<div style="' + S.small + '">' + projName + ' is a project of the</div>');
     lines.push('<div style="' + S.small + '">' + orgHtml('font-size:12px;') + SEP +
-      '<a href="https://www.openhomefoundation.org" style="' + S.link + '">openhomefoundation.org</a></div>');
-    lines.push('<div style="' + S.tagline + '">Privacy, choice, and sustainability for smart homes</div>');
+      '<a class="ohf-muted" href="https://www.openhomefoundation.org" style="' + S.link + '">openhomefoundation.org</a></div>');
+    lines.push('<div class="ohf-text" style="' + S.tagline + '">Privacy, choice, and sustainability for smart homes</div>');
   } else {
     if (jobtitle) lines.push('<div style="' + S.title + '">' + jobtitle + '</div>');
     if (contactsLine) lines.push('<div>' + contactsLine + '</div>');
     lines.push(spacer);
     lines.push('<div>' + orgHtml('') + '</div>');
-    lines.push('<div style="' + S.tagline + '">Privacy, choice, and sustainability for smart homes</div>');
+    lines.push('<div class="ohf-text" style="' + S.tagline + '">Privacy, choice, and sustainability for smart homes</div>');
     if (linksLine) lines.push('<div style="' + S.small + '">' + linksLine + '</div>');
   }
 
-  return '<div style="' + S.wrap + '">' + lines.join('') + '</div>';
+  return (withStyle ? SIG_STYLE : '') +
+    '<div class="ohf-text" style="' + S.wrap + '">' + lines.join('') + '</div>';
 }
 
 /* ------------------------------------------------------------------ *
@@ -353,7 +404,7 @@ function renderLinks() {
 }
 
 function renderPreview() {
-  document.getElementById('preview').innerHTML = buildSignature();
+  document.getElementById('preview').innerHTML = buildSignature(false);
 }
 
 /* ------------------------------------------------------------------ *
@@ -412,9 +463,35 @@ document.getElementById('addLink').addEventListener('click', () => {
   renderLinks(); renderPreview();
 });
 
+// Light / Dark preview switch
+document.querySelectorAll('.mode-switch button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const dark = btn.dataset.mode === 'dark';
+    document.querySelectorAll('.mode-switch button').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-pressed', b === btn);
+    });
+    document.getElementById('preview').classList.toggle('dark', dark);
+    document.getElementById('darkHint').style.display = dark ? 'block' : 'none';
+  });
+});
+
+// Copy raw HTML source (keeps the dark-mode <style> block)
+document.getElementById('copyHtmlBtn').addEventListener('click', async () => {
+  const status = document.getElementById('copyStatus');
+  try {
+    await navigator.clipboard.writeText(buildSignature(true));
+    status.textContent = '✓ Copied HTML code.';
+  } catch (e) {
+    status.textContent = 'Copy failed.';
+    status.style.color = '#e5484d';
+  }
+  setTimeout(() => { status.textContent = ''; status.style.color = '#16a34a'; }, 4000);
+});
+
 // Copy rich HTML to clipboard
 document.getElementById('copyBtn').addEventListener('click', async () => {
-  const html = buildSignature();
+  const html = buildSignature(true);
   const status = document.getElementById('copyStatus');
   try {
     const plain = document.getElementById('preview').innerText;
